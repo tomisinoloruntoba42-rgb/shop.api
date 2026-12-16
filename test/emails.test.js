@@ -4,6 +4,7 @@ const { start } = require('./helpers');
 
 describe('order emails (Brevo)', () => {
   let t, templates, sendEmail, customer, product, order;
+  const orderTemplateNames = ['orderPaid', 'orderShipped', 'orderDelivered', 'orderRefunded', 'ownerNewOrder'];
   before(async () => {
     t = await start({ env: { EMAIL_PROVIDER: 'brevo', EMAIL_API_KEY: 'brevo-key', EMAIL_FROM: 'orders@shop.test' } });
     templates = require('../src/emails/templates');
@@ -20,7 +21,7 @@ describe('order emails (Brevo)', () => {
 
   describe('wording and safety', () => {
     it('escapes anything a customer typed, in the HTML version', () => {
-      for (const make of Object.values(templates)) {
+      for (const make of orderTemplateNames.map((name) => templates[name])) {
         const { html } = make(order);
         assert.ok(!html.includes('<script>'), 'raw script tag');
         assert.ok(!html.includes('<b>Obi</b>'), 'raw bold tag');
@@ -47,10 +48,21 @@ describe('order emails (Brevo)', () => {
     });
 
     it('always includes a plain-text version', () => {
-      for (const make of Object.values(templates)) {
+      for (const make of orderTemplateNames.map((name) => templates[name])) {
         const { text } = make(order);
         assert.ok(text.length > 50 && !text.includes('<table') && !text.includes('<html'), 'text version is plain text, not markup');
       }
+    });
+
+    it('escapes customer-controlled values in password reset emails', () => {
+      const { html, text } = templates.passwordReset({
+        name: '<Ada>',
+        url: 'https://shop.test/reset-password?token=abc&next=<script>',
+      });
+      assert.ok(html.includes('&lt;Ada&gt;'));
+      assert.ok(!html.includes('<script>'));
+      assert.ok(html.includes('&amp;next=&lt;script&gt;'));
+      assert.ok(text.includes('https://shop.test/reset-password?token=abc&next=<script>'));
     });
 
     it('refund emails state the amount and skip the progress bar', () => {

@@ -31,6 +31,8 @@ model User {
   name         String
   role         Role     @default(CUSTOMER)
   isBanned     Boolean  @default(false)
+  passwordResetTokenHash String? @unique
+  passwordResetExpires   DateTime?
   createdAt    DateTime @default(now())
   orders       Order[]
   addresses    Address[]

@@ -13,6 +13,8 @@ const ROUTES = [
   ['GET', '/categories', 'anyone'],
   ['POST', '/auth/login', 'anyone'],
   ['POST', '/auth/register', 'anyone'],
+  ['POST', '/auth/forgot-password', 'anyone'],
+  ['POST', '/auth/reset-password', 'anyone'],
 
   ['GET', '/auth/me', 'CUSTOMER'],
   ['GET', '/addresses', 'CUSTOMER'],

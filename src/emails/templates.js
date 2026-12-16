@@ -120,6 +120,24 @@ function htmlVersion({ heading, intro, order, linkLabel, url, stage, preheader }
 const build = (subject, parts) => ({ subject, text: textVersion(parts), html: htmlVersion(parts) });
 
 module.exports = {
+  passwordReset: ({ name, url }) => ({
+    subject: 'Reset your password',
+    text: `Hi ${name},\n\nWe received a request to reset your ${storeName} password. Use this link within one hour:\n${url}\n\nIf you did not request this, you can ignore this email.`,
+    html: `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reset your password</title></head>
+<body style="margin:0;padding:24px;background:${C.paper};font-family:${BODY};color:${C.ink}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:${C.white};border-radius:8px">
+    <tr><td style="padding:20px 28px;background:${C.forest};border-bottom:4px solid ${C.marigold};border-radius:8px 8px 0 0;font-family:${HEADING};font-size:24px;font-weight:bold;color:${C.paper}">${esc(storeName)}</td></tr>
+    <tr><td style="padding:32px 28px">
+      <h1 style="margin:0 0 12px;font-family:${HEADING};font-size:28px">Reset your password</h1>
+      <p style="font-size:16px;line-height:1.6">Hi ${esc(name)}, we received a request to reset your password. This link expires in one hour.</p>
+      <p style="margin:28px 0"><a href="${esc(url)}" style="display:inline-block;padding:14px 26px;background:${C.forest};border-radius:4px;color:#fff;text-decoration:none;font-weight:bold">Reset password</a></p>
+      <p style="font-size:13px;line-height:1.6;color:${C.muted}">If you did not request a password reset, you can ignore this email.</p>
+    </td></tr>
+  </table>
+</body></html>`,
+  }),
+
   orderPaid: (order) => build('Your order is confirmed', {
     heading: 'Thank you for your order',
     intro: `Hi ${firstName(order)}, we received your payment. We will start getting your order ready and email you when it ships.`,

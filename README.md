@@ -18,6 +18,13 @@ what, how prices and stock are handled, payment confirmation, refunds, and the a
 The tests check your own rules. They do not test the real database, Paystack or Brevo, so a
 real test payment is still worth doing before you launch.
 
+## Password recovery
+The API provides `POST /auth/forgot-password` with `{ "email": "customer@example.com" }` and
+emails a one-hour reset link without revealing whether that address has an account.
+The storefront should provide a `/reset-password` page to collect the token from the link and a
+new password, then submit `{ "token": "...", "password": "..." }` to `POST /auth/reset-password`.
+The new password must be 8–100 characters. Apply the updated Prisma schema with `npx prisma db push`.
+
 ## Audit log
 Refunds, order status changes, bans, role changes, product and category edits and photo uploads
 are saved in the `AuditLog` table, and the super admin can read them in the dashboard (Activity tab)

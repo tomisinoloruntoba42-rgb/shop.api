@@ -4,7 +4,9 @@ const { start } = require('./helpers');
 
 describe('accounts and login', () => {
   let t;
-  before(async () => { t = await start(); });
+  before(async () => {
+    t = await start({ env: { EMAIL_PROVIDER: 'brevo', EMAIL_API_KEY: 'brevo-key', EMAIL_FROM: 'accounts@shop.test' } });
+  });
   after(() => t.close());
 
   const good = { name: 'Ada Obi', email: 'ada@example.com', password: 'password123' };
@@ -57,6 +59,47 @@ describe('accounts and login', () => {
     const r = await t.call('POST', '/auth/login', { body: { email: 'ada@example.com', password: 'password123' } });
     assert.equal(r.status, 200);
     assert.ok(r.body.token);
+  });
+
+  it('sends a generic forgot-password response and resets the password with a single-use token', async () => {
+    const user = await t.seed.user();
+    const request = await t.call('POST', '/auth/forgot-password', { body: { email: user.email } });
+    assert.equal(request.status, 200);
+    assert.match(request.body.message, /If an account exists/);
+    assert.ok(!request.text.includes(user.email));
+
+    const email = t.external.mail.at(-1).body.textContent;
+    const token = email.match(/reset-password\?token=([a-f0-9]{64})/)[1];
+    const stored = await t.db.user.findUnique({ where: { id: user.id } });
+    assert.notEqual(stored.passwordResetTokenHash, token);
+    assert.ok(stored.passwordResetExpires > new Date());
+
+    const reset = await t.call('POST', '/auth/reset-password', { body: { token, password: 'new-password-123' } });
+    assert.equal(reset.status, 200);
+    assert.equal((await t.call('POST', '/auth/login', { body: { email: user.email, password: 'new-password-123' } })).status, 200);
+    assert.equal((await t.call('POST', '/auth/login', { body: { email: user.email, password: 'password123' } })).status, 401);
+    assert.equal((await t.call('POST', '/auth/reset-password', { body: { token, password: 'another-password' } })).status, 400);
+    const cleared = await t.db.user.findUnique({ where: { id: user.id } });
+    assert.equal(cleared.passwordResetTokenHash, null);
+    assert.equal(cleared.passwordResetExpires, null);
+  });
+
+  it('does not disclose unknown emails and rejects expired or invalid reset tokens', async () => {
+    const unknown = await t.call('POST', '/auth/forgot-password', { body: { email: 'nobody@example.com' } });
+    assert.equal(unknown.status, 200);
+    assert.match(unknown.body.message, /If an account exists/);
+
+    const user = await t.seed.user();
+    const token = require('crypto').randomBytes(32).toString('hex');
+    await t.db.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: require('crypto').createHash('sha256').update(token).digest('hex'),
+        passwordResetExpires: new Date(Date.now() - 1000),
+      },
+    });
+    assert.equal((await t.call('POST', '/auth/reset-password', { body: { token, password: 'new-password-123' } })).status, 400);
+    assert.equal((await t.call('POST', '/auth/reset-password', { body: { token: 'bad-token', password: 'new-password-123' } })).status, 400);
   });
 
   it('gives the same answer for a wrong password and an unknown email', async () => {
